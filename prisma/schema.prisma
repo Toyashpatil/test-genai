@@ -1,0 +1,130 @@
+// ==========================================
+// Generator
+// ==========================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// ==========================================
+// Datasource (Prisma v7)
+// ==========================================
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ==========================================
+// Enums
+// ==========================================
+
+enum VoiceProfileStatus {
+  ACTIVE
+  REVOKED
+  FAILED
+}
+
+enum VoiceMessageStatus {
+  QUEUED
+  PROCESSING
+  READY
+  FAILED
+  EXPIRED
+}
+
+enum AuditAction {
+  VOICE_ENROLLED
+  VOICE_REVOKED
+  VOICE_GENERATED
+  VOICE_GENERATION_FAILED
+  CONSENT_RECORDED
+  CONSENT_REVOKED
+}
+
+// ==========================================
+// Core Domain Models
+// ==========================================
+
+model VoiceConsent {
+  id           String   @id @default(uuid())
+  rmId         String   @unique
+  version      String
+  signedAt     DateTime
+  artifactUrl  String?
+  revoked      Boolean  @default(false)
+  revokedAt    DateTime?
+  createdAt    DateTime @default(now())
+
+  @@index([rmId])
+}
+
+model VoiceProfile {
+  id                String              @id @default(uuid())
+  rmId              String
+  provider          String
+  providerVoiceId   String
+  modelName         String
+  modelVersion      String
+  status            VoiceProfileStatus  @default(ACTIVE)
+  consentVersion    String
+  metadata          Json?
+  createdAt         DateTime            @default(now())
+  revokedAt         DateTime?
+
+  messages          VoiceMessage[]
+
+  @@index([rmId])
+  @@index([providerVoiceId])
+  @@index([status])
+}
+
+model VoiceMessage {
+  id                 String               @id @default(uuid())
+  rmId               String
+  customerId         String
+  voiceProfileId     String
+
+  voiceProfile       VoiceProfile         @relation(fields: [voiceProfileId], references: [id])
+
+  messageText        String
+  normalizedText     String?
+  language           String
+  providerRequestId  String?
+  storagePath        String?
+  audioUrl           String?
+  durationSec        Float?
+  status             VoiceMessageStatus   @default(QUEUED)
+  errorCode          String?
+  traceId            String
+
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+  expiresAt          DateTime?
+
+  @@index([rmId])
+  @@index([customerId])
+  @@index([voiceProfileId])
+  @@index([status])
+  @@index([traceId])
+}
+
+// ==========================================
+// Audit Log Model
+// ==========================================
+
+model AuditLog {
+  id            String       @id @default(uuid())
+  action        AuditAction
+  actorId       String       // RM ID or system
+  entityType    String       // e.g., VoiceProfile, VoiceMessage
+  entityId      String
+  traceId       String?
+  metadata      Json?        // minimal metadata only
+  createdAt     DateTime     @default(now())
+
+  @@index([actorId])
+  @@index([entityType])
+  @@index([entityId])
+  @@index([action])
+  @@index([traceId])
+}
